@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PPI Instrument Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy-deep:#0b1e2d; --navy-panel:#122a3c; --navy-line:#24455c;
+    --brass:#d98f3a; --brass-dim:#8a5f2c; --cyan:#4fb8c9;
+    --paper:#eef2f0; --paper-dim:#9fb3bd; --green:#5fbf8a; --red:#d9694a;
+    --shadow:0 16px 40px rgba(0,0,0,0.4);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--navy-deep);}
+  body{
+    font-family:'Archivo',sans-serif;color:var(--paper);min-height:100vh;padding:26px 20px 60px;
+    background:
+      radial-gradient(circle at 12% -10%, rgba(79,184,201,0.10), transparent 45%),
+      radial-gradient(circle at 100% 0%, rgba(217,143,58,0.08), transparent 40%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.016) 0px, rgba(255,255,255,0.016) 1px, transparent 1px, transparent 28px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.016) 0px, rgba(255,255,255,0.016) 1px, transparent 1px, transparent 28px),
+      var(--navy-deep);
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+  a{color:var(--cyan);}
+
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;
+    padding-bottom:18px;border-bottom:1px solid var(--navy-line);margin-bottom:20px;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.16em;color:var(--cyan);
+    text-transform:uppercase;margin:0 0 6px;}
+  h1{font-size:24px;font-weight:800;margin:0 0 4px;letter-spacing:-0.01em;}
+  .sub{color:var(--paper-dim);font-size:13px;margin:0;max-width:560px;line-height:1.4;}
+  .status-block{text-align:right;font-family:'IBM Plex Mono',monospace;}
+  .status-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:99px;
+    background:rgba(255,255,255,0.04);border:1px solid var(--navy-line);font-size:12px;}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--paper-dim);flex:none;}
+  .dot.live{background:var(--green);box-shadow:0 0 8px var(--green);}
+  .dot.cached{background:var(--brass);box-shadow:0 0 8px var(--brass);}
+  .dot.pending{background:var(--cyan);animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .status-time{color:var(--paper-dim);font-size:11px;margin-top:6px;}
+  .proxy-trace{font-size:10px;color:var(--paper-dim);margin-top:4px;max-width:270px;line-height:1.5;text-align:right;}
+  .btn{background:transparent;border:1px solid var(--brass-dim);color:var(--brass);
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.04em;
+    padding:6px 12px;border-radius:6px;cursor:pointer;transition:all .15s ease;}
+  .btn:hover{background:rgba(217,143,58,.12);border-color:var(--brass);}
+  .btn:focus-visible,.btn:focus{outline:2px solid var(--cyan);outline-offset:2px;}
+  .btn-row{display:flex;gap:8px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap;}
+
+  .msg-banner{display:none;font-size:12px;font-family:'IBM Plex Mono',monospace;
+    background:rgba(217,143,58,.09);border:1px solid var(--brass-dim);color:var(--brass);
+    padding:10px 14px;border-radius:8px;margin-bottom:18px;line-height:1.5;}
+  .msg-banner.show{display:block;}
+  .msg-banner.info{background:rgba(79,184,201,.09);border-color:var(--cyan);color:var(--cyan);}
+
+  .selector-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+  select#ppiSelect{
+    flex:1;min-width:260px;background:var(--navy-panel);border:1px solid var(--navy-line);
+    color:var(--paper);font-family:'IBM Plex Mono',monospace;font-size:13px;padding:11px 14px;
+    border-radius:10px;outline:none;appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%234fb8c9'><path d='M5 7l5 6 5-6z'/></svg>");
+    background-repeat:no-repeat;background-position:right 12px center;background-size:16px;
+  }
+  select#ppiSelect:focus{border-color:var(--cyan);}
+
+  .add-form, .key-form{display:none;background:var(--navy-panel);border:1px dashed var(--brass-dim);
+    border-radius:12px;padding:16px;margin-bottom:22px;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+  .add-form.show, .key-form.show{display:flex;}
+  .add-form .field, .key-form .field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:160px;}
+  .add-form label, .key-form label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--paper-dim);
+    text-transform:uppercase;letter-spacing:.06em;}
+  .add-form input, .key-form input{background:var(--navy-deep);border:1px solid var(--navy-line);color:var(--paper);
+    font-family:'IBM Plex Mono',monospace;font-size:12.5px;padding:8px 10px;border-radius:8px;outline:none;}
+  .add-form input:focus, .key-form input:focus{border-color:var(--cyan);}
+  .key-form .hint{width:100%;font-size:11.5px;color:var(--paper-dim);line-height:1.5;margin-bottom:4px;}
+
+  .panel{background:linear-gradient(180deg, var(--navy-panel), rgba(18,42,60,.7));
+    border:1px solid var(--navy-line);border-radius:16px;padding:24px;box-shadow:var(--shadow);}
+  .empty-state{text-align:center;padding:50px 20px;color:var(--paper-dim);font-size:14px;}
+
+  .source-tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:10px;
+    padding:3px 8px;border-radius:99px;margin-left:8px;vertical-align:middle;letter-spacing:.04em;}
+  .source-tag.official{background:rgba(95,191,138,.15);color:var(--green);border:1px solid rgba(95,191,138,.4);}
+  .source-tag.local{background:rgba(217,143,58,.15);color:var(--brass);border:1px solid rgba(217,143,58,.4);}
+
+  .head-row{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;
+    margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--navy-line);}
+  .head-cat{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--cyan);margin:0 0 4px;}
+  .head-name{font-size:18px;font-weight:700;margin:0 0 4px;line-height:1.3;}
+  .head-id{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--paper-dim);}
+  .head-latest{text-align:right;}
+  .latest-value{font-family:'IBM Plex Mono',monospace;font-size:34px;font-weight:700;}
+  .latest-asof{font-size:11.5px;color:var(--paper-dim);}
+
+  .metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:8px;}
+  @media (max-width:620px){.metrics-row{grid-template-columns:repeat(2,1fr);}}
+  .metric{background:rgba(255,255,255,.03);border:1px solid var(--navy-line);border-radius:10px;
+    padding:12px 10px;text-align:center;}
+  .metric-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--paper-dim);
+    text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;}
+  .metric-value{font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:700;}
+  .metric-detail{font-size:10.5px;color:var(--paper-dim);margin-top:4px;}
+  .up{color:var(--green);} .down{color:var(--red);} .flat{color:var(--paper-dim);}
+  .calc-note{font-size:11px;color:var(--paper-dim);margin:6px 0 18px;text-align:right;}
+
+  .chart-block{margin-bottom:22px;}
+  .chart-head{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;
+    font-size:11px;color:var(--paper-dim);margin-bottom:10px;}
+  svg.chart{width:100%;height:180px;overflow:visible;}
+
+  .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  @media (max-width:620px){.stats-grid{grid-template-columns:1fr 1fr;}}
+  .stat-box{background:rgba(255,255,255,.03);border:1px solid var(--navy-line);border-radius:10px;padding:12px;}
+  .stat-box .label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--paper-dim);
+    text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+  .stat-box .value{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:700;}
+  .stat-box .sub{font-size:10.5px;color:var(--paper-dim);margin-top:3px;}
+
+  .footer{margin-top:20px;padding-top:16px;border-top:1px solid var(--navy-line);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:11.5px;
+    color:var(--paper-dim);font-family:'IBM Plex Mono',monospace;}
+  .diag{margin-top:10px;font-size:10.5px;color:var(--paper-dim);font-family:'IBM Plex Mono',monospace;line-height:1.6;}
+  .diag b{color:var(--paper);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div>
+      <p class="eyebrow">Industrial Equipment &amp; Services · PPI Panel</p>
+      <h1>Producer Price Index — Series Lookup</h1>
+      <p class="sub">Pick one PPI series to see live index level and change over four horizons.</p>
+    </div>
+    <div class="status-block">
+      <span class="status-pill"><span class="dot pending" id="statusDot"></span><span id="statusText">Idle</span></span>
+      <div class="status-time" id="statusTime">&nbsp;</div>
+      <div class="proxy-trace" id="proxyTrace"></div>
+      <div class="btn-row">
+        <button class="btn" id="refreshBtn" type="button">↻ Refresh</button>
+        <button class="btn" id="exportBtn" type="button">⤓ Export CSV</button>
+        <button class="btn" id="keyToggleBtn" type="button">⚙ API key</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="msgBanner" class="msg-banner"></div>
+
+  <div class="key-form" id="keyForm">
+    <div class="hint">
+      BLS's API works without a key, but unregistered access shares a 25-requests/day cap per IP address — and free proxies route many people through the same IP, so a series can occasionally look "stuck." A
+      <a href="https://data.bls.gov/registrationEngine/" target="_blank" rel="noopener">free registration key</a> raises that to 500/day, tied to you instead of the shared pool. Takes about a minute. Stored only in your browser, never shared with teammates.
+    </div>
+    <div class="field"><label>BLS registration key (optional)</label><input type="text" id="blsKeyInput" placeholder="paste your free key here"></div>
+    <button class="btn" id="saveKeyBtn" type="button">Save key</button>
+  </div>
+
+  <div class="selector-row">
+    <select id="ppiSelect"></select>
+  </div>
+
+  <div class="panel" id="mainPanel">
+    <div class="empty-state">Select a PPI series above to load its data.</div>
+  </div>
+
+  <div class="footer">
+    <span>Data: <a href="https://www.bls.gov/ppi/" target="_blank" rel="noopener">U.S. Bureau of Labor Statistics, PPI program</a>, via FRED series references</span>
+    <span id="footerUpdated">—</span>
+  </div>
+</div>
+
+<script>
+(function(){
+  const SERIES = [
+    {id:"WPU118201",           category:"Process Automation",            name:"Industrial Process Control Instruments"},
+    {id:"PCU332410332410",     category:"Industrial Boilers",            name:"Power Boiler and Heat Exchanger Manufacturing"},
+    {id:"PCU3329913329911",   category:"Bearings",                      name:"Ball and Roller Bearing Mfg: Ball Bearings, Complete, Unmounted"},
+    {id:"WPU15710802",         category:"Personal Protective Equipment", name:"Personal Safety Equipment and Clothing"},
+    {id:"PCU333924333924",     category:"Industrial Forklifts",          name:"Industrial Truck, Trailer, and Stacker Manufacturing"},
+    {id:"WPU551",              category:"Maintenance Services",          name:"Commercial and Industrial Machinery and Equipment Repair and Maintenance"},
+    {id:"PCU3339933339931",   category:"Case Packers",                  name:"Packaging Machinery Mfg: Packing, Packaging, and Bottling Machinery, Excl. Parts"},
+    {id:"PCU333914333914114", category:"Industrial Pumps",              name:"Measuring, Dispensing, and Other Pumping Equipment Mfg: Industrial Pumps"},
+    {id:"PCU33361133361105", category:"Industrial Turbines",           name:"Turbine and Turbine Generator Set Units Manufacturing"}
+  ];
+
+  // 6 independent proxy routes, tried in order for every request (both the
+  // v2/official-calc POST and the v1 GET fallback). If one is down, rate-limited,
+  // or has cached a stale failure, the next one just takes over — no single
+  // point of failure, and no series should ever be permanently "stuck".
+  const PROXIES = [
+    {name:"corsproxy.io",   build:(u)=>"https://corsproxy.io/?url="+encodeURIComponent(u)},
+    {name:"thingproxy",     build:(u)=>"https://thingproxy.freeboard.io/fetch/"+u},
+    {name:"allorigins.win", build:(u)=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u)},
+    {name:"codetabs.com",   build:(u)=>"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u)},
+    {name:"corsproxy.org",  build:(u)=>"https://corsproxy.org/?"+encodeURIComponent(u)},
+    {name:"cors.eu.org",    build:(u)=>"https://cors.eu.org/"+u}
+  ];
+  const BLS_V1 = "https://api.bls.gov/publicAPI/v1/timeseries/data/";
+  const BLS_V2 = "https://api.bls.gov/publicAPI/v2/timeseries/data/";
+
+  const el = (id) => document.getElementById(id);
+  let currentPoints = null;
+  let currentMeta = null;
+  let blsKey = "";
+
+  function setStatus(kind, text){
+    el("statusDot").className = "dot " + kind;
+    el("statusText").textContent = text;
+    el("statusTime").textContent = "Checked " + new Date().toLocaleTimeString();
+  }
+  function showBanner(t, isInfo){
+    const b = el("msgBanner");
+    b.textContent = t;
+    b.className = "msg-banner show" + (isInfo ? " info" : "");
+  }
+  function hideBanner(){ el("msgBanner").classList.remove("show"); }
+  function trace(t){ el("proxyTrace").textContent = t; }
+
+  function parsePoints(dataArr){
+    return dataArr
+      .filter(d => /^M(0[1-9]|1[0-2])$/.test(d.period))
+      .map(d => ({
+        year:+d.year, period:d.period, month:+d.period.slice(1), periodName:d.periodName,
+        value:parseFloat(d.value),
+        calc: d.calculations ? {
+          net: d.calculations.net_changes || {},
+          pct: d.calculations.pct_changes || d.calculations.percent_changes || {}
+        } : null
+      }))
+      .filter(d => !isNaN(d.value))
+      .sort((a,b) => (a.year*12+a.month) - (b.year*12+b.month));
+  }
+
+  function monthsBack(points, n){
+    if (!points.length) return null;
+    const latest = points[points.length-1];
+    const targetIdx = latest.year*12 + latest.month - n;
+    for (let i=points.length-1;i>=0;i--){
+      if (points[i].year*12+points[i].month === targetIdx) return points[i];
+    }
+    return null;
+  }
+  function pct(curr, prev){ return prev ? ((curr-prev)/prev)*100 : null; }
+  function monthLabel(p){ return p.periodName.slice(0,3)+" "+p.year; }
+
+  // --- 1) direct, no-proxy attempt. Fails fast (BLS doesn't send CORS headers
+  //        for arbitrary origins today) but costs nothing to try, and will
+  //        auto-upgrade to true direct access if that ever changes. ---
+  async function tryDirectFetch(id, startYear, endYear){
+    try{
+      const keyParam = blsKey ? `&registrationkey=${encodeURIComponent(blsKey)}` : "";
+      const url = `${BLS_V1}${id}?startyear=${startYear}&endyear=${endYear}${keyParam}&_=${Date.now()}`;
+      trace("Trying direct connection (using your key)…");
+      const resp = await fetch(url, {signal: AbortSignal.timeout(5000)});
+      if (!resp.ok) return null;
+      const json = await resp.json();
+      const series = json && json.Results && json.Results.series && json.Results.series[0];
+      if (!series || !series.data || !series.data.length) return null;
+      return parsePoints(series.data);
+    } catch(e){ return null; }
+  }
+
+  // --- 2) v2 POST with calculations:true, using your BLS key — BLS computes the
+  //        % changes itself. CORS still requires routing through a proxy (your key
+  //        raises the request quota and enables "calculations", it doesn't remove
+  //        the browser's CORS requirement), so this is tried across all 6 proxies,
+  //        only as a fallback from the key-first direct attempt above. ---
+  async function tryOfficialCalcFetch(id, startYear, endYear){
+    const body = {
+      seriesid:[id], startyear:String(startYear), endyear:String(endYear),
+      calculations:true
+    };
+    if (blsKey) body.registrationkey = blsKey;
+    for (const proxy of PROXIES){
+      try{
+        trace("Trying " + proxy.name + " (official calc)…");
+        const resp = await fetch(proxy.build(BLS_V2), {
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!resp.ok) continue;
+        const json = await resp.json();
+        const series = json && json.Results && json.Results.series && json.Results.series[0];
+        if (!series || !series.data || !series.data.length) continue;
+        const points = parsePoints(series.data);
+        if (points.length >= 2){
+          trace("Connected via " + proxy.name + " (official calc)");
+          return points;
+        }
+      } catch(e){ /* try next */ }
+    }
+    return null;
+  }
+
+  // --- 3) v1 GET single-series, last-resort fallback across all 6 proxies
+  //        (still uses your key if set, but computes % changes locally) ---
+  async function tryFallbackFetch(id, startYear, endYear){
+    const keyParam = blsKey ? `&registrationkey=${encodeURIComponent(blsKey)}` : "";
+    const url = `${BLS_V1}${id}?startyear=${startYear}&endyear=${endYear}${keyParam}&_=${Date.now()}`;
+    for (const proxy of PROXIES){
+      try{
+        trace("Trying " + proxy.name + "…");
+        const resp = await fetch(proxy.build(url), {signal: AbortSignal.timeout(9000)});
+        if (!resp.ok) continue;
+        const json = await resp.json();
+        const series = json && json.Results && json.Results.series && json.Results.series[0];
+        if (!series || !series.data || !series.data.length) continue;
+        const points = parsePoints(series.data);
+        if (points.length >= 2){
+          trace("Connected via " + proxy.name);
+          return points;
+        }
+      } catch(e){ /* try next */ }
+    }
+    return null;
+  }
+
+  async function fetchSeries(id){
+    const endYear = new Date().getFullYear();
+    const startYear = endYear - 6;
+    const TRAILING_MONTHS = 48;
+    const trim = (pts) => pts.length > TRAILING_MONTHS ? pts.slice(-TRAILING_MONTHS) : pts;
+
+    // Tier 1: direct, no proxy — costs nothing, auto-upgrades if BLS ever allows it.
+    const direct = await tryDirectFetch(id, startYear, endYear);
+    if (direct){ trace("Connected directly (no proxy)"); return {points:trim(direct), official:false}; }
+
+    // Tier 2: the plain v1 GET request, tried across all 6 proxies. This is the
+    // request every proxy can forward reliably (no POST body required), and it's
+    // the path that's been getting every predefined series through — so it now
+    // runs first for ANY series, predefined or newly added, instead of being a
+    // last resort behind the pickier POST request.
+    const raw = await tryFallbackFetch(id, startYear, endYear);
+    if (!raw){ trace("All 6 routes failed for this series"); return null; }
+
+    // Tier 3: try to upgrade to BLS's own calculated percent changes. This is a
+    // bonus, not a gate — if it fails or times out, we already have real data
+    // from Tier 2 and simply keep locally-computed percentages instead.
+    const official = await tryOfficialCalcFetch(id, startYear, endYear);
+    if (official) return {points:trim(official), official:true};
+
+    return {points:trim(raw), official:false};
+  }
+
+  function stdev(arr){
+    if (arr.length < 2) return null;
+    const mean = arr.reduce((a,b)=>a+b,0)/arr.length;
+    const variance = arr.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(arr.length-1);
+    return Math.sqrt(variance);
+  }
+
+  function metricBlock(label, changeVal, fromP, toP){
+    const box = document.createElement("div");
+    box.className = "metric";
+    if (changeVal === null || changeVal === undefined || isNaN(changeVal)){
+      box.innerHTML = `<div class="metric-label">${label}</div><div class="metric-value flat">—</div>
+        <div class="metric-detail">Not enough history</div>`;
+      return box;
+    }
+    const dir = changeVal > 0.005 ? "up" : changeVal < -0.005 ? "down" : "flat";
+    const arrow = dir==="up"?"▲":dir==="down"?"▼":"▬";
+    box.innerHTML = `<div class="metric-label">${label}</div>
+      <div class="metric-value ${dir}">${arrow} ${changeVal>=0?"+":""}${changeVal.toFixed(2)}%</div>
+      <div class="metric-detail">${fromP && toP ? (monthLabel(fromP)+" → "+monthLabel(toP)) : ""}</div>`;
+    return box;
+  }
+
+  function renderChart(points){
+    const trend = points.slice(-48);
+    el("chartRange").textContent = trend.length ? (monthLabel(trend[0])+" – "+monthLabel(trend[trend.length-1])) : "—";
+    const svg = el("trendChart");
+    svg.innerHTML = "";
+    if (trend.length < 2) return;
+    const W=800,H=180,padY=18;
+    const vals = trend.map(p=>p.value);
+    const lo=Math.min(...vals), hi=Math.max(...vals), span=(hi-lo)||1;
+    const stepX = W/(trend.length-1);
+    const coords = trend.map((p,i)=>[i*stepX, H-padY-((p.value-lo)/span)*(H-padY*2)]);
+    const linePath = coords.map((c,i)=>(i===0?"M":"L")+c[0].toFixed(1)+" "+c[1].toFixed(1)).join(" ");
+    const areaPath = linePath + ` L ${coords[coords.length-1][0].toFixed(1)} ${H} L 0 ${H} Z`;
+    const ns = "http://www.w3.org/2000/svg";
+    const defs = document.createElementNS(ns,"defs");
+    defs.innerHTML = `<linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4fb8c9" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#4fb8c9" stop-opacity="0"/>
+    </linearGradient>`;
+    svg.appendChild(defs);
+    const area = document.createElementNS(ns,"path");
+    area.setAttribute("d",areaPath); area.setAttribute("fill","url(#areaGrad)");
+    svg.appendChild(area);
+    const line = document.createElementNS(ns,"path");
+    line.setAttribute("d",linePath); line.setAttribute("fill","none");
+    line.setAttribute("stroke","#4fb8c9"); line.setAttribute("stroke-width","2.5");
+    svg.appendChild(line);
+    const dot = document.createElementNS(ns,"circle");
+    dot.setAttribute("cx",coords[coords.length-1][0]); dot.setAttribute("cy",coords[coords.length-1][1]);
+    dot.setAttribute("r","4.5"); dot.setAttribute("fill","#d98f3a");
+    svg.appendChild(dot);
+  }
+
+  function renderPanel(meta, points, official){
+    currentPoints = points; currentMeta = meta;
+    const latest = points[points.length-1];
+    const m1 = monthsBack(points,1), m3 = monthsBack(points,3), m6 = monthsBack(points,6), m12 = monthsBack(points,12);
+
+    const officialPct = (latest.calc && latest.calc.pct) || {};
+    const oneM  = officialPct["1"]  != null ? parseFloat(officialPct["1"])  : (m1  ? pct(latest.value,m1.value)  : null);
+    const threeM= officialPct["3"]  != null ? parseFloat(officialPct["3"])  : (m3  ? pct(latest.value,m3.value)  : null);
+    const sixM  = officialPct["6"]  != null ? parseFloat(officialPct["6"])  : (m6  ? pct(latest.value,m6.value)  : null);
+    const oneY  = officialPct["12"] != null ? parseFloat(officialPct["12"]) : (m12 ? pct(latest.value,m12.value): null);
+    const usedOfficialNumbers = official && officialPct["1"] != null;
+
+    const trailing12 = points.slice(-12);
+    const t12vals = trailing12.map(p=>p.value);
+    const hi12 = trailing12.reduce((a,b)=>b.value>a.value?b:a, trailing12[0]);
+    const lo12 = trailing12.reduce((a,b)=>b.value<a.value?b:a, trailing12[0]);
+    const avg12 = t12vals.reduce((a,b)=>a+b,0)/t12vals.length;
+
+    const allTimeHi = points.reduce((a,b)=>b.value>a.value?b:a, points[0]);
+
+    const jan = points.slice().reverse().find(p => p.year===latest.year && p.month===1);
+    const ytd = jan ? pct(latest.value, jan.value) : null;
+
+    const moMChanges = [];
+    for (let i=Math.max(1,points.length-13); i<points.length; i++){
+      moMChanges.push(pct(points[i].value, points[i-1].value));
+    }
+    const vol = stdev(moMChanges.filter(v=>v!=null));
+
+    const panel = el("mainPanel");
+    panel.innerHTML = `
+      <div class="head-row">
+        <div>
+          <p class="head-cat">${meta.category}</p>
+          <p class="head-name">${meta.name}</p>
+          <div class="head-id">${meta.id} · <a href="https://fred.stlouisfed.org/series/${meta.id}" target="_blank" rel="noopener noreferrer">View on FRED ↗</a></div>
+          <div class="head-id" style="opacity:.7;user-select:all;">https://fred.stlouisfed.org/series/${meta.id}</div>
+        </div>
+        <div class="head-latest">
+          <div class="latest-value">${latest.value.toFixed(2)}</div>
+          <div class="latest-asof">as of ${monthLabel(latest)}</div>
+        </div>
+      </div>
+      <div class="metrics-row" id="metricsRow"></div>
+      <div class="calc-note">${usedOfficialNumbers
+        ? '<span class="source-tag official">BLS official calc</span> percent changes come directly from BLS, not estimated locally.'
+        : '<span class="source-tag local">locally computed</span> from index values — (new − old) / old, matched to the exact same months as a BLS CSV.'}
+      </div>
+      <div class="chart-block">
+        <div class="chart-head"><span>TRAILING 48 MONTHS</span><span id="chartRange">—</span></div>
+        <svg class="chart" id="trendChart" viewBox="0 0 800 180" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="diag" id="diagLine"></div>
+    `;
+
+    const mr = el("metricsRow");
+    mr.appendChild(metricBlock("1‑Month", oneM, m1, latest));
+    mr.appendChild(metricBlock("3‑Month", threeM, m3, latest));
+    mr.appendChild(metricBlock("6‑Month", sixM, m6, latest));
+    mr.appendChild(metricBlock("1‑Year",  oneY, m12, latest));
+
+    renderChart(points);
+
+    const sg = el("statsGrid");
+    const statBox = (label, value, sub) => `<div class="stat-box"><div class="label">${label}</div>
+      <div class="value">${value}</div>${sub?`<div class="sub">${sub}</div>`:""}</div>`;
+    sg.innerHTML =
+      statBox("12‑Mo High", hi12.value.toFixed(2), monthLabel(hi12)) +
+      statBox("12‑Mo Low", lo12.value.toFixed(2), monthLabel(lo12)) +
+      statBox("12‑Mo Average", avg12.toFixed(2), "mean of trailing 12 months") +
+      statBox("Year‑to‑Date", ytd!=null ? `${ytd>=0?"+":""}${ytd.toFixed(2)}%` : "—", jan?("Jan "+latest.year+" → "+monthLabel(latest)):"Jan not in range") +
+      statBox("Range High", allTimeHi.value.toFixed(2), monthLabel(allTimeHi)+" · "+points[0].year+"–"+latest.year) +
+      statBox("12‑Mo Volatility", vol!=null?vol.toFixed(2)+" pts":"—", "std. dev. of month‑over‑month % change");
+
+    el("diagLine").innerHTML = `<b>${points.length}</b> monthly observations loaded (${points[0].year}–${latest.year}) · route: <b>${el("proxyTrace").textContent}</b>`;
+  }
+
+  async function loadSeries(meta){
+    setStatus("pending","Fetching "+meta.id+"…"); hideBanner();
+    el("mainPanel").innerHTML = `<div class="empty-state">Loading ${meta.name}…</div>`;
+    const result = await fetchSeries(meta.id);
+    if (result){
+      setStatus("live", result.official ? "Live · BLS official calc" : "Live · BLS API");
+      renderPanel(meta, result.points, result.official);
+      el("footerUpdated").textContent = "Live data — fetched " + new Date().toLocaleString();
+    } else {
+      setStatus("cached","Unreachable — no data shown");
+      showBanner("Couldn't reach the BLS API right now — tried a direct connection plus all 6 proxy routes, and every one failed or was rate-limited. Click Refresh to try again, or add your own free BLS key (⚙ API key) so you're not depending on the shared proxy quota. No fabricated numbers are shown in the meantime.");
+      el("mainPanel").innerHTML = `<div class="empty-state">No live data available for ${meta.name} right now. Try refreshing in a moment.</div>`;
+      el("footerUpdated").textContent = "Last attempt — " + new Date().toLocaleString();
+    }
+  }
+
+  function populateSelect(){
+    const all = SERIES;
+    el("ppiSelect").innerHTML = all.map((s,i) =>
+      `<option value="${i}">${s.category} — ${s.name}</option>`
+    ).join("");
+    return all;
+  }
+
+  let allOptions = [];
+  el("ppiSelect").addEventListener("change", () => {
+    const idx = parseInt(el("ppiSelect").value);
+    loadSeries(allOptions[idx]);
+  });
+  el("refreshBtn").addEventListener("click", () => {
+    const idx = parseInt(el("ppiSelect").value);
+    if (allOptions[idx]) loadSeries(allOptions[idx]);
+  });
+  el("exportBtn").addEventListener("click", () => {
+    if (!currentPoints || !currentMeta){ showBanner("Nothing to export yet — select a series first.", true); return; }
+    // Full dataset, not just the metrics shown on screen — mirrors the layout
+    // of a BLS site download: a short metadata block, then the complete series.
+    const lines = [];
+    lines.push(`Series ID:,${currentMeta.id}`);
+    lines.push(`Series Title:,"${currentMeta.name}"`);
+    lines.push(`Category:,"${currentMeta.category}"`);
+    lines.push(`Source:,U.S. Bureau of Labor Statistics (BLS), Producer Price Index program`);
+    lines.push(`Units:,Index (not seasonally adjusted)`);
+    lines.push(`Range:,${currentPoints[0].year}-${String(currentPoints[0].month).padStart(2,"0")} to ${currentPoints[currentPoints.length-1].year}-${String(currentPoints[currentPoints.length-1].month).padStart(2,"0")}`);
+    lines.push(`Exported:,${new Date().toISOString()}`);
+    lines.push("");
+    lines.push("Year,Period,Period Name,Value");
+    currentPoints.forEach(p => {
+      lines.push(`${p.year},${p.period},${p.periodName},${p.value.toFixed(3)}`);
+    });
+    const blob = new Blob([lines.join(String.fromCharCode(13,10))], {type:"text/csv"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${currentMeta.id}_${currentPoints[0].year}-${currentPoints[currentPoints.length-1].year}.csv`;
+    a.click();
+  });
+
+  el("keyToggleBtn").addEventListener("click", () => {
+    el("keyForm").classList.toggle("show");
+  });
+  el("saveKeyBtn").addEventListener("click", async () => {
+    const key = el("blsKeyInput").value.trim();
+    blsKey = key;
+    try{ await window.storage.set("bls-registration-key", key, false); } catch(e){}
+    showBanner(key ? "Key saved — future requests will use it." : "Key cleared.", true);
+    el("keyForm").classList.remove("show");
+  });
+
+
+  async function loadStoredKey(){
+    try{
+      const res = await window.storage.get("bls-registration-key", false);
+      if (res && res.value){ blsKey = res.value; el("blsKeyInput").value = res.value; }
+    } catch(e){ /* no key stored yet */ }
+  }
+
+  (async function init(){
+    await loadStoredKey();
+    allOptions = populateSelect();
+    if (allOptions.length){
+      el("ppiSelect").value = 0;
+      loadSeries(allOptions[0]);
+    }
+  })();
+})();
+</script>
+</body>
+</html>
